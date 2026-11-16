@@ -64,7 +64,7 @@ MATERIAL_ICON_BASE_URL = "https://img.xcstar.top"
 # S3端点
 MATERIAL_S3_BASE_URL = "https://s3.xcstar.online:448"
 # 图床随机图路径
-RANDOM_IMAGE_PATH = "/resources/list"
+RANDOM_IMAGE_PATH = "/tg/list"
 # 材料图标后缀映射文件名（由 build_icon_map.py 生成，位于 data/ 目录下）
 MATERIAL_ICON_MAP_FILENAME = "material_icon_map.json"
 
@@ -297,8 +297,11 @@ class ImageUtils:
                     img_bed_response_json = img_bed_response.json()
                     if "url" in img_bed_response_json:
                         img_url: str = img_bed_response_json.get("url")
-                        self._background_image = f"{MATERIAL_ICON_BASE_URL}{img_url}"
-                        return f"{MATERIAL_S3_BASE_URL}/image-bed{img_url.removeprefix('/file')}"
+                        self._background_image = (
+                            f"{MATERIAL_ICON_BASE_URL}{img_url}"
+                        )
+                        # return f"{MATERIAL_S3_BASE_URL}/image-bed{img_url.removeprefix('/file')}"
+                        return self._background_image
                     else:
                         logger.warning("未能从内置图库获取图片，使用默认背景")
                         return ""
