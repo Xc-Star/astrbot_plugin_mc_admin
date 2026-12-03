@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MC 管理面板</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>MC 管理面板</h1>
+      <p>管理工程材料、坐标、白名单和命令日志。</p>
+    </header>
+    <nav aria-label="管理分类" id="tabs">
+      <button type="button" data-tab="projects">工程与材料</button>
+      <button type="button" data-tab="locations">坐标管理</button>
+      <button type="button" data-tab="whitelist">白名单</button>
+      <button type="button" data-tab="logs">命令日志</button>
+    </nav>
+    <p id="message" role="status" aria-live="polite"></p>
+    <section id="projects" hidden>
+      <div class="toolbar">
+        <h2>工程</h2>
+        <input id="project-search" type="search" placeholder="搜索工程名称" aria-label="搜索工程名称">
+        <button type="button" id="project-search-button">搜索</button>
+        <button type="button" id="project-add" class="primary">新增工程</button>
+      </div>
+      <div id="project-list"></div>
+      <div id="project-pagination" class="pagination"></div>
+      <section id="material-section" hidden>
+        <div class="toolbar">
+          <h2 id="material-title">材料</h2>
+          <input id="material-search" type="search" placeholder="搜索材料或 ID" aria-label="搜索材料">
+          <select id="material-state" aria-label="材料状态">
+            <option value="all">全部材料</option>
+            <option value="incomplete">未完成</option>
+            <option value="complete">已完成</option>
+          </select>
+          <button type="button" id="material-search-button">筛选</button>
+          <button type="button" id="material-export">导出 Excel</button>
+        </div>
+        <div id="material-list"></div>
+        <div id="material-pagination" class="pagination"></div>
+      </section>
+    </section>
+    <section id="locations" hidden>
+      <div class="toolbar">
+        <h2>坐标</h2>
+        <input id="location-search" type="search" placeholder="搜索位置名称" aria-label="搜索位置名称">
+        <button type="button" id="location-search-button">搜索</button>
+        <button type="button" id="location-add" class="primary">新增位置</button>
+      </div>
+      <div id="location-list"></div>
+      <div id="location-pagination" class="pagination"></div>
+    </section>
+    <section id="whitelist" hidden>
+      <div class="toolbar">
+        <h2>白名单</h2>
+        <button type="button" id="whitelist-refresh">刷新</button>
+        <button type="button" id="whitelist-add" class="primary">新增玩家</button>
+        <button type="button" id="whitelist-remove">移除玩家</button>
+      </div>
+      <!-- <p>显示所有已查询服务器的合并名单及各服务器差异；查询失败时无法确认整体一致性。</p> -->
+      <div id="whitelist-status"></div>
+      <div id="whitelist-list"></div>
+    </section>
+    <section id="logs" hidden>
+      <div class="toolbar">
+        <h2>命令日志</h2>
+        <select id="log-type" aria-label="命令类型">
+          <option value="">全部命令</option>
+          <option value="mc_command">MC command</option>
+          <option value="mcdr">MCDR</option>
+        </select>
+        <input id="log-server" type="search" placeholder="服务器" aria-label="服务器">
+        <input id="log-sender" type="search" placeholder="操作者" aria-label="操作者">
+        <label>从 <input id="log-from" type="date"></label>
+        <label>至 <input id="log-to" type="date"></label>
+        <button type="button" id="log-search-button">筛选</button>
+      </div>
+      <!-- <p class="warning">命令和机器人回复永久保存原文，可能包含敏感信息。收到回复不代表游戏内命令一定成功。</p> -->
+      <div id="log-list"></div>
+      <div id="log-pagination" class="pagination"></div>
+    </section>
+  </main>
+  <dialog id="editor">
+    <form id="editor-form">
+      <h2 id="editor-title"></h2>
+      <div id="editor-fields"></div>
+      <p id="editor-error" role="alert"></p>
+      <div class="dialog-actions">
+        <button type="button" id="editor-cancel">取消</button>
+        <button type="submit" class="primary">保存</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="detail">
+    <h2 id="detail-title"></h2>
+    <pre id="detail-content"></pre>
+    <div class="dialog-actions"><button type="button" id="detail-close">关闭</button></div>
+  </dialog>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

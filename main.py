@@ -1,4 +1,5 @@
 import asyncio
+import sqlite3
 import sys
 
 import astrbot.api.message_components as Comp
@@ -8,6 +9,7 @@ from astrbot.api.star import Context, Star, register
 from astrbot.core import AstrBotConfig
 
 from .utils.command.main import CommandUtils
+from .utils.command_log import CommandLog
 from .utils.config_utils.container import (
     TaskTempCache,
     get_service,
@@ -15,6 +17,9 @@ from .utils.config_utils.container import (
 )
 from .utils.db import DbUtils
 from .utils.decorators import in_enabled_groups, requires_enabled
+from .utils.project_view_api import ProjectViewApi
+from .utils.view_api import ViewApi
+from .utils.whitelist_view_api import WhitelistViewApi
 
 
 # TODO: 区块回档
@@ -24,7 +29,7 @@ from .utils.decorators import in_enabled_groups, requires_enabled
     "astrbot_plugin_mc_admin",
     "Xc_Star",
     "这是 Minecraft 服务器 的管理插件，支持群组服，RCON命令，list，珍珠炮落点计算，服务器工程坐标，备货清单，白名单管理等功能",
-    "2.6.0",
+    "2.7.0",
     "https://github.com/Xc-Star/astrbot_plugin_mc_admin",
 )
 class McAdminPlugin(Star):
@@ -40,6 +45,24 @@ class McAdminPlugin(Star):
         self.db_util = get_service(DbUtils)
         self.command_utils = get_service(CommandUtils)
         self.task_temp = get_service(TaskTempCache)
+        database_path = (
+            self.db_util.get_conn().execute("PRAGMA database_list").fetchone()[2]
+        )
+        self.command_log = CommandLog(database_path)
+        try:
+            self.command_log.initialize()
+        except sqlite3.Error as error:
+            logger.error("Failed to initialize command log: %s", error)
+        self.view_api = ViewApi(context, self.command_log.database_path)
+        self.project_view_api = ProjectViewApi(
+            context, self.command_log.database_path, self.command_utils.task_utils
+        )
+        self.whitelist_view_api = WhitelistViewApi(
+            context, self.command_log.database_path, self.command_utils.config_utils
+        )
+        self.view_api.register()
+        self.project_view_api.register()
+        self.whitelist_view_api.register()
 
     async def initialize(self):
         """可选择实现异步的插件初始化方法，当实例化该插件类之后会自动调用该方法。"""
@@ -54,7 +77,10 @@ class McAdminPlugin(Star):
     @in_enabled_groups()
     async def mc(self, event: AstrMessageEvent):
         msg = event.message_str
-        result = await self.command_utils.mc(msg, event)
+        if msg.split()[:2] == ["mc", "command"]:
+            result = await self._run_logged_command(event, "mc_command")
+        else:
+            result = await self.command_utils.mc(msg, event)
         if result["type"] == "image":
             yield event.image_result(result["msg"])
         else:
@@ -64,9 +90,57 @@ class McAdminPlugin(Star):
     @in_enabled_groups()
     async def mcdr(self, event: AstrMessageEvent):
         logger.info(f"开始执行mcdr命令: {event.message_str}")
-        msg = event.message_str
-        result = await self.command_utils.mcdr(msg, event)
+        result = await self._run_logged_command(event, "mcdr")
         yield event.plain_result(result["msg"])
+
+    async def _run_logged_command(self, event: AstrMessageEvent, command_type: str):
+        parts = event.message_str.split()
+        server_index = 2 if command_type == "mc_command" else 1
+        server_name = parts[server_index] if len(parts) > server_index else ""
+        entry_id = None
+        log_failed = False
+        try:
+            entry_id = await asyncio.to_thread(
+                self.command_log.start,
+                str(event.get_platform_name()),
+                str(event.get_group_id()),
+                str(event.get_sender_id()),
+                str(event.get_sender_name()),
+                command_type,
+                server_name,
+                event.message_str,
+            )
+        except (sqlite3.Error, OSError) as error:
+            logger.error("Failed to create command log entry: %s", error)
+            log_failed = True
+
+        try:
+            if command_type == "mc_command":
+                result = await self.command_utils.mc(event.message_str, event)
+            else:
+                result = await self.command_utils.mcdr(event.message_str, event)
+        except Exception:
+            if entry_id is not None:
+                try:
+                    await asyncio.to_thread(
+                        self.command_log.finish, entry_id, "failed", ""
+                    )
+                except (sqlite3.Error, OSError) as error:
+                    logger.error("Failed to update command log entry: %s", error)
+            raise
+
+        if entry_id is not None:
+            try:
+                status = "replied" if event.is_admin() else "denied"
+                await asyncio.to_thread(
+                    self.command_log.finish, entry_id, status, result["msg"]
+                )
+            except (sqlite3.Error, OSError) as error:
+                logger.error("Failed to update command log entry: %s", error)
+                log_failed = True
+        if log_failed:
+            result["msg"] += "\n警告：命令使用日志保存失败。"
+        return result
 
     @filter.command("say")
     @in_enabled_groups()
