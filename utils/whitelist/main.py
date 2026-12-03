@@ -2,7 +2,7 @@ import asyncio
 
 from wireup import injectable
 
-from astrbot.core import logger
+from astrbot.api import logger
 
 from ..command.helpers import (
     get_whitelist,

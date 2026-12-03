@@ -1,3 +1,3 @@
-from .main import AsyncHttpClient, HttpUtils
+from .main import AsyncHttpClient
 
-__all__ = ["AsyncHttpClient", "HttpUtils"]
+__all__ = ["AsyncHttpClient"]

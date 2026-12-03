@@ -200,7 +200,9 @@ class McAdminPlugin(Star):
     )
     async def get_random_image(self, event: AstrMessageEvent):
         logger.info("开始执行抽卡命令")
-        yield event.image_result(self.command_utils.get_random_image())
+        yield event.image_result(
+            await asyncio.to_thread(self.command_utils.get_random_image)
+        )
 
     @filter.command("task")
     @in_enabled_groups()

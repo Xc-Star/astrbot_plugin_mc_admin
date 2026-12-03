@@ -1,3 +1,4 @@
+import asyncio
 import json
 import math
 import os
@@ -10,6 +11,7 @@ from jinja2 import Environment, FileSystemLoader
 from wireup import injectable
 
 from astrbot.api import logger
+from astrbot.api.star import StarTools
 
 from ..config_utils import ConfigUtils
 from .browser import BrowserManager
@@ -105,10 +107,8 @@ class ImageUtils:
         # 先保存配置工具供后续使用
         self.config_utils = config_utils
         self.enable_big_task_image = config_utils.enable_big_task_image
-        self.output = os.path.join(self.config_utils.get_plugin_path(), "output")
-        # 检查输出目录是否存在，不存在则创建
-        if not os.path.exists(self.output):
-            os.makedirs(self.output)
+        self.output = str(StarTools.get_data_dir("astrbot_plugin_mc_admin") / "output")
+        Path(self.output).mkdir(parents=True, exist_ok=True)
         # 模板目录定位到插件根目录下的 template
         self.template_dir = os.path.join(
             self.config_utils.get_plugin_path(), "template"
@@ -141,11 +141,8 @@ class ImageUtils:
         Returns:
             str: 生成的图片文件路径
         """
-        output_path = Path(os.path.join(self.template_dir, "img.png"))
-        output_path.parent.mkdir(exist_ok=True)
-
         # 渲染 HTML 模板
-        html_content = self.render_list_template(servers_data)
+        html_content = await asyncio.to_thread(self.render_list_template, servers_data)
 
         # 计算截图高度
         height = self._calculate_list_screenshot_height(servers_data)
@@ -160,7 +157,7 @@ class ImageUtils:
     ) -> str:
         """生成白名单图片（栅格布局）"""
         players = whitelist_players or []
-        html_content = self.render_whitelist_template(players)
+        html_content = await asyncio.to_thread(self.render_whitelist_template, players)
         height = self._calculate_whitelist_screenshot_height(players)
         return await self._take_screenshot(html_content, height, filename)
 
@@ -168,7 +165,7 @@ class ImageUtils:
         self, help_data: dict, filename: str = "help.png"
     ) -> str:
         """生成帮助信息图片"""
-        html_content = self.render_help_template(help_data)
+        html_content = await asyncio.to_thread(self.render_help_template, help_data)
         height = self._calculate_help_screenshot_height(help_data)
         return await self._take_screenshot(html_content, height, filename)
 
@@ -207,7 +204,9 @@ class ImageUtils:
         width = self._calculate_materia_screenshot_width(material_count, use_big_image)
 
         # 渲染 HTML 模板
-        html_content = self.render_materia_template(task_data_with_materia)
+        html_content = await asyncio.to_thread(
+            self.render_materia_template, task_data_with_materia
+        )
 
         # 截图（大图模式使用 full_page=True，传统模式使用 full_page=False）
         path = await self._take_screenshot(
@@ -220,7 +219,7 @@ class ImageUtils:
         """生成珍珠炮计算结果图片"""
         processed_data = self._process_zz_data(zz_data)
         height = self._calculate_zz_screenshot_height(processed_data)
-        html_content = self.render_zz_template(processed_data)
+        html_content = await asyncio.to_thread(self.render_zz_template, processed_data)
         return await self._take_screenshot(html_content, height, filename)
 
     # ==================== 模板渲染方法 ====================
@@ -297,9 +296,7 @@ class ImageUtils:
                     img_bed_response_json = img_bed_response.json()
                     if "url" in img_bed_response_json:
                         img_url: str = img_bed_response_json.get("url")
-                        self._background_image = (
-                            f"{MATERIAL_ICON_BASE_URL}{img_url}"
-                        )
+                        self._background_image = f"{MATERIAL_ICON_BASE_URL}{img_url}"
                         # return f"{MATERIAL_S3_BASE_URL}/image-bed{img_url.removeprefix('/file')}"
                         return self._background_image
                     else:

@@ -553,7 +553,9 @@ class CommandUtils:
 
         # 调用任务工具处理材料文件
         session_id = f"{event.get_group_id()}_{event.get_sender_id()}"
-        return self.task_utils.handle_task_material(ret["url"], filename, session_id)
+        return await self.task_utils.handle_task_material(
+            ret["url"], filename, session_id
+        )
 
     def get_image(self) -> str:
         """获取最后生成的图片路径"""

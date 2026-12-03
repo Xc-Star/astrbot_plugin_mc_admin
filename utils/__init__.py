@@ -9,7 +9,7 @@ from .config_utils import ConfigUtils
 from .db.main import DbUtils
 from .decorators import in_enabled_groups, requires_enabled
 from .file_parse.item_mapping import ItemMapping, item_mapping
-from .http import AsyncHttpClient, HttpUtils
+from .http import AsyncHttpClient
 from .loc.result import LocResult
 from .media.image import ImageUtils
 from .message import MessageUtils
@@ -28,7 +28,6 @@ __all__ = [
     "get_whitelist",
     "DbUtils",
     "AsyncHttpClient",
-    "HttpUtils",
     "ItemMapping",
-    "item_mapping"
+    "item_mapping",
 ]

@@ -46,7 +46,6 @@ class FileParser:
 
     def __init__(self):
         """初始化文件解析器"""
-        # 使用 ItemMapping 的默认路径解析（插件根/data/item_mapping.json）
         self.item_mapping = ItemMapping()
 
         # 加载材料过滤和映射配置

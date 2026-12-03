@@ -1,15 +1,35 @@
 import sqlite3
+import tempfile
+from contextlib import closing
+from pathlib import Path
 
 from wireup import injectable
 
-from astrbot.core import logger
+from astrbot.api import logger
+from astrbot.api.star import StarTools
+from astrbot.core.utils.astrbot_path import get_astrbot_data_path
 
 
 @injectable
 class DbUtils:
     def __init__(self):
-        # 连接数据库
-        self.db_conn = sqlite3.connect("./data/mc_admin.db", check_same_thread=False)
+        database_path = (
+            StarTools.get_data_dir("astrbot_plugin_mc_admin") / "mc_admin.db"
+        )
+        legacy_path = Path.cwd() / "data" / "mc_admin.db"
+        if not legacy_path.exists():
+            legacy_path = Path(get_astrbot_data_path()) / "mc_admin.db"
+        if not database_path.exists() and legacy_path.exists():
+            with tempfile.TemporaryDirectory(dir=database_path.parent) as directory:
+                temporary_path = Path(directory) / "mc_admin.db"
+                with closing(
+                    sqlite3.connect(f"{legacy_path.as_uri()}?mode=ro", uri=True)
+                ) as source:
+                    with closing(sqlite3.connect(temporary_path)) as destination:
+                        source.backup(destination)
+                temporary_path.replace(database_path)
+            logger.info("Copied the legacy MC Admin database to %s", database_path)
+        self.db_conn = sqlite3.connect(database_path, check_same_thread=False)
         # 初始化数据表
         cur = self.db_conn.cursor()
         try:

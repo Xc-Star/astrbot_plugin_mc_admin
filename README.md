@@ -17,6 +17,8 @@
 - MCDR命令功能依赖MCDR的[CCA插件](https://github.com/Xc-Star/console_command_api)；v1.x的astrbot插件依赖v1的MCDR插件，v2.x的astrbot插件依赖v2的MCDR插件
 
 ## 注意事项
+- 数据库、导出文件和生成图片保存在 `data/plugin_data/astrbot_plugin_mc_admin/`。首次启动时，若新位置没有数据库，插件会复制旧数据库，原文件不会删除；已有新数据库不会被覆盖。旧导出文件和图片不会自动迁移，仍保留在原位置。插件更新前建议备份数据，迁移期间请停止其他访问旧数据库的程序。
+- 物品映射表由插件维护，随插件更新，只从插件目录读取，不属于用户数据。
 - 导出材料列表功能必须 NapCat 和 Astrbot 在相同环境下，如 Astrbot 在本机 NapCat 在容器, NapCat 会读取不到本机 Astrbot 生成的xlsx文件
 - `servers_config` 配置错误会导致相关命令无法连通 RCON。
 - 当你的所有 MCDR 服务器都连接了 CCA 时，无需配置 `servers_config`；其他子服可在服务器列表中添加。

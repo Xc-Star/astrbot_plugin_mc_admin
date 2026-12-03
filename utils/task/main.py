@@ -1,6 +1,8 @@
 import json
 import os
 import shutil
+import tempfile
+from pathlib import Path
 from typing import Any, TypedDict
 
 from openpyxl import load_workbook
@@ -8,12 +10,13 @@ from openpyxl.styles import Alignment, Border, Side
 from wireup import injectable
 
 from astrbot.api import logger
+from astrbot.api.star import StarTools
 
 from ..config_utils import ConfigUtils
 from ..config_utils.container import TaskTempCache, get_service
 from ..db.main import DbUtils
 from ..file_parse.main import FileParser
-from ..http import HttpUtils
+from ..http import AsyncHttpClient
 from ..media.image import ImageUtils
 
 # Minecraft 坐标边界
@@ -28,10 +31,12 @@ MATERIAL_UNIT_MAP = {
     "盒": (0, 0, 1),
 }
 
+
 class MaterialConstants:
     ITEMS_PER_STACK = 64
     STACKS_PER_BOX = 27
     ITEMS_PER_BOX = 1728
+
 
 class DBResponse(TypedDict):
     success: bool
@@ -52,7 +57,7 @@ class TaskUtils:
         )
         self.config_utils = config_utils
         self.file_parser = FileParser()
-        self.output = os.path.join(self.config_utils.get_plugin_path(), "data")
+        self.output = StarTools.get_data_dir("astrbot_plugin_mc_admin")
         self.task_temp = get_service(TaskTempCache)
 
     async def close_browser(self):
@@ -121,7 +126,9 @@ class TaskUtils:
         except ValueError:
             return False, "坐标是整数喵~"
 
-    def _check_task_permission(self, task_data, sender_id: str, is_admin: bool) -> str | None:
+    def _check_task_permission(
+        self, task_data, sender_id: str, is_admin: bool
+    ) -> str | None:
         task_create_user_id = task_data[0][5]
         task_name = task_data[0][2]
 
@@ -129,7 +136,9 @@ class TaskUtils:
             return f"{task_name}才不是你的喵~"
         return None
 
-    def _execute_sql_with_transaction(self, operations: list) -> tuple[bool, str | None]:
+    def _execute_sql_with_transaction(
+        self, operations: list
+    ) -> tuple[bool, str | None]:
         try:
             for sql, params in operations:
                 self.conn.execute(sql, params)
@@ -176,7 +185,15 @@ class TaskUtils:
             res += f"\t-{row[0]}\n"
         return res
 
-    def handle_task_set(self, original_name: str, name: str, dimension: str, location: str, sender_id: str, is_admin: bool) -> str:
+    def handle_task_set(
+        self,
+        original_name: str,
+        name: str,
+        dimension: str,
+        location: str,
+        sender_id: str,
+        is_admin: bool,
+    ) -> str:
         """处理任务修改"""
 
         # 校验坐标
@@ -216,7 +233,9 @@ class TaskUtils:
             return "修改成功喵~"
         return f"呜哇！报错了喵！\n{error}"
 
-    def handle_task_claim(self, task_name: str, material_number: str, recipient: str) -> str:
+    def handle_task_claim(
+        self, task_name: str, material_number: str, recipient: str
+    ) -> str:
         """处理任务认领"""
 
         # 校验是否存在
@@ -387,10 +406,11 @@ class TaskUtils:
         template_path = os.path.join(
             self.config_utils.get_plugin_path(), "template", "taskExportTemplate.xlsx"
         )
-        output_dir = os.path.join(self.config_utils.get_plugin_path(), "data")
-        os.makedirs(output_dir, exist_ok=True)
-        file_name = f"{name}.xlsx"
-        excel_file_path = os.path.join(output_dir, file_name)
+        safe_name = "".join(
+            "_" if char in '<>:"/\\|?*' or ord(char) < 32 else char for char in name
+        ).strip(" .")
+        file_name = f"{safe_name or 'task'}.xlsx"
+        excel_file_path = str(self.output / file_name)
         shutil.copy(template_path, excel_file_path)
 
         # 加载 Excel 模板
@@ -457,35 +477,31 @@ class TaskUtils:
 
         return path
 
-    def download_file(self, url, file_path):
+    async def handle_task_material(self, url, file_name, session_id: str) -> str:
         try:
-            HttpUtils.download_file(url, file_path, timeout=30)
-            return True
-        except Exception as e:
-            logger.error(f"文件下载失败: {url}, 错误: {e}")
-            return False
-
-    def handle_task_material(self, url, file_name, session_id: str) -> str:
-        try:
-
-            # 工程添加到数据库
-            task_temp_info = self.task_temp[session_id]
-            task_id = self._create_task(task_temp_info)
-            if task_id == 0:
-                logger.error("创建任务记录失败")
-                return "创建任务记录失败喵~"
-
-            # 解析工程材料列表
-            success, material_list = self._process_material_file(url, file_name, task_id)
-            if not success:
-                self.conn.rollback()
+            if session_id not in self.task_temp:
+                return "会话已过期喵~"
+            suffix = Path(file_name.replace("\\", "/")).suffix.lower()
+            if suffix not in {".txt", ".csv", ".litematic"}:
+                logger.warning("Unsupported material file extension: %s", suffix)
                 return "处理材料文件失败喵~"
-
-            # 将解析得到的材料列表插入数据库
-            self._insert_material_data(material_list)
-            self.conn.commit()
-            self.task_temp.pop(session_id)
-            return "上传材料列表成功喵~"
+            response = await get_service(AsyncHttpClient).get(url, timeout=30)
+            with tempfile.TemporaryDirectory(dir=self.output) as directory:
+                file_path = Path(directory) / f"materials{suffix}"
+                file_path.write_bytes(response.content)
+                task_temp_info = self.task_temp[session_id]
+                task_id = self._create_task(task_temp_info)
+                if task_id == 0:
+                    logger.error("创建任务记录失败")
+                    return "创建任务记录失败喵~"
+                success, material_list = self.file_parser.parse(str(file_path), task_id)
+                if not success:
+                    self.conn.rollback()
+                    return "处理材料文件失败喵~"
+                self._insert_material_data(material_list)
+                self.conn.commit()
+                self.task_temp.pop(session_id)
+                return "上传材料列表成功喵~"
 
         except KeyError:
             return "会话已过期喵~"
@@ -508,26 +524,6 @@ class TaskUtils:
         if cursor.lastrowid:
             return cursor.lastrowid
         return 0
-
-    def _process_material_file(
-        self, url: str, file_name: str, task_id: int
-    ) -> tuple[bool, Any]:
-
-        # 获取文件的本地存储路径
-        file_path = os.path.join(self.config_utils.get_plugin_path(), "data", file_name)
-        if not self.download_file(url, file_path):
-            return False, "文件下载失败"
-
-        try:
-            # 解析文件
-            success, parse_result = self.file_parser.parse(file_path, int(task_id))
-            if not success:
-                return False, "文件解析失败"
-
-            return True, parse_result
-        finally:
-            if os.path.exists(file_path):
-                os.remove(file_path)
 
     def _insert_material_data(self, material_list: list):
         sql = "INSERT INTO material(name,name_id,total, recipient,commit_count,number,task_id) VALUES (?, ?, ?, ?, ?, ?, ?)"
