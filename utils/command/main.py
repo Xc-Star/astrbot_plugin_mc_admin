@@ -561,9 +561,9 @@ class CommandUtils:
         """获取最后生成的图片路径"""
         return self.image_utils.get_last_image()
 
-    def get_random_image(self):
+    async def get_random_image(self):
         """获取一张随机图"""
-        return self.image_utils.get_random_background_image()
+        return await self.image_utils.get_random_background_image()
 
     async def zz(self, msg: str) -> McResponse:
         """处理计算珍珠方法"""

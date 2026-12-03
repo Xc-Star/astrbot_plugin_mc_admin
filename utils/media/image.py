@@ -142,7 +142,10 @@ class ImageUtils:
             str: 生成的图片文件路径
         """
         # 渲染 HTML 模板
-        html_content = await asyncio.to_thread(self.render_list_template, servers_data)
+        background_style = await self._get_background_image_style()
+        html_content = await asyncio.to_thread(
+            self.render_list_template, servers_data, background_style
+        )
 
         # 计算截图高度
         height = self._calculate_list_screenshot_height(servers_data)
@@ -157,7 +160,10 @@ class ImageUtils:
     ) -> str:
         """生成白名单图片（栅格布局）"""
         players = whitelist_players or []
-        html_content = await asyncio.to_thread(self.render_whitelist_template, players)
+        background_style = await self._get_background_image_style()
+        html_content = await asyncio.to_thread(
+            self.render_whitelist_template, players, background_style
+        )
         height = self._calculate_whitelist_screenshot_height(players)
         return await self._take_screenshot(html_content, height, filename)
 
@@ -165,7 +171,10 @@ class ImageUtils:
         self, help_data: dict, filename: str = "help.png"
     ) -> str:
         """生成帮助信息图片"""
-        html_content = await asyncio.to_thread(self.render_help_template, help_data)
+        background_style = await self._get_background_image_style()
+        html_content = await asyncio.to_thread(
+            self.render_help_template, help_data, background_style
+        )
         height = self._calculate_help_screenshot_height(help_data)
         return await self._take_screenshot(html_content, height, filename)
 
@@ -204,8 +213,9 @@ class ImageUtils:
         width = self._calculate_materia_screenshot_width(material_count, use_big_image)
 
         # 渲染 HTML 模板
+        background_style = await self._get_background_image_style()
         html_content = await asyncio.to_thread(
-            self.render_materia_template, task_data_with_materia
+            self.render_materia_template, task_data_with_materia, background_style
         )
 
         # 截图（大图模式使用 full_page=True，传统模式使用 full_page=False）
@@ -219,19 +229,20 @@ class ImageUtils:
         """生成珍珠炮计算结果图片"""
         processed_data = self._process_zz_data(zz_data)
         height = self._calculate_zz_screenshot_height(processed_data)
-        html_content = await asyncio.to_thread(self.render_zz_template, processed_data)
+        background_style = await self._get_background_image_style()
+        html_content = await asyncio.to_thread(
+            self.render_zz_template, processed_data, background_style
+        )
         return await self._take_screenshot(html_content, height, filename)
 
     # ==================== 模板渲染方法 ====================
 
-    def render_list_template(self, servers_data=None):
+    def render_list_template(self, servers_data, background_image_style: str):
         """渲染玩家列表 HTML 模板"""
         templates_dir = os.path.join(self.config_utils.get_plugin_path(), "template")
         env = Environment(loader=FileSystemLoader(templates_dir))
         template = env.get_template("list.html")
 
-        # 准备背景样式
-        background_image_style = self._get_background_image_style()
         # 获取字体
         font = self.config_utils.get_font()
         # 准备服务器数据（直接传递字典，不需要转 JSON）
@@ -247,7 +258,7 @@ class ImageUtils:
 
         return html_content
 
-    def _get_background_image_style(self) -> str:
+    async def _get_background_image_style(self) -> str:
         """获取背景图片样式（跨平台支持）
 
         Returns:
@@ -257,7 +268,7 @@ class ImageUtils:
         if not self.enable_background_image:
             return f"background: {DEFAULT_BACKGROUND_COLOR};"
 
-        background_image_path = self.get_random_background_image()
+        background_image_path = await self.get_random_background_image()
 
         # 未找到图片时使用默认背景
         if not background_image_path:
@@ -275,7 +286,7 @@ class ImageUtils:
             logger.error(f"创建背景样式失败: {e}")
             return f"background: {DEFAULT_BACKGROUND_COLOR};"
 
-    def get_random_background_image(self) -> str:
+    async def get_random_background_image(self) -> str:
         """从背景图片目录中随机选择一张图片
 
         Returns:
@@ -288,10 +299,11 @@ class ImageUtils:
 
             # 内置图库
             if self.background_image_dir == "内置":
-                img_bed_response = httpx.get(
-                    f"{MATERIAL_ICON_BASE_URL}/random",
-                    params={"dir": RANDOM_IMAGE_PATH},
-                )
+                async with httpx.AsyncClient() as client:
+                    img_bed_response = await client.get(
+                        f"{MATERIAL_ICON_BASE_URL}/random",
+                        params={"dir": RANDOM_IMAGE_PATH},
+                    )
                 if img_bed_response.status_code == 200:
                     img_bed_response_json = img_bed_response.json()
                     if "url" in img_bed_response_json:
@@ -342,14 +354,14 @@ class ImageUtils:
 
     # ==================== MateriaList 模板渲染方法 ====================
 
-    def render_materia_template(self, task_data: dict) -> str:
+    def render_materia_template(
+        self, task_data: dict, background_image_style: str
+    ) -> str:
         """渲染材料列表 HTML 模板"""
         templates_dir = os.path.join(self.config_utils.get_plugin_path(), "template")
         env = Environment(loader=FileSystemLoader(templates_dir))
         template = env.get_template("MateriaList.html")
 
-        # 使用统一的背景样式获取方法
-        background_image_style = self._get_background_image_style()
         font = self.config_utils.get_font()
 
         html_content = template.render(
@@ -362,13 +374,12 @@ class ImageUtils:
 
         return html_content
 
-    def render_zz_template(self, zz_data: dict) -> str:
+    def render_zz_template(self, zz_data: dict, background_image_style: str) -> str:
         """渲染珍珠炮计算结果 HTML 模板"""
         templates_dir = os.path.join(self.config_utils.get_plugin_path(), "template")
         env = Environment(loader=FileSystemLoader(templates_dir))
         template = env.get_template("zz.html")
 
-        background_image_style = self._get_background_image_style()
         font = self.config_utils.get_font()
 
         return template.render(
@@ -379,13 +390,14 @@ class ImageUtils:
             }
         )
 
-    def render_whitelist_template(self, whitelist_players: list[str]) -> str:
+    def render_whitelist_template(
+        self, whitelist_players: list[str], background_image_style: str
+    ) -> str:
         """渲染白名单 HTML 模板"""
         templates_dir = os.path.join(self.config_utils.get_plugin_path(), "template")
         env = Environment(loader=FileSystemLoader(templates_dir))
         template = env.get_template("whitelist.html")
 
-        background_image_style = self._get_background_image_style()
         font = self.config_utils.get_font()
 
         return template.render(
@@ -397,13 +409,12 @@ class ImageUtils:
             }
         )
 
-    def render_help_template(self, help_data: dict) -> str:
+    def render_help_template(self, help_data: dict, background_image_style: str) -> str:
         """渲染帮助 HTML 模板"""
         templates_dir = os.path.join(self.config_utils.get_plugin_path(), "template")
         env = Environment(loader=FileSystemLoader(templates_dir))
         template = env.get_template("help.html")
 
-        background_image_style = self._get_background_image_style()
         font = self.config_utils.get_font()
 
         items = help_data.get("items", []) if help_data else []
