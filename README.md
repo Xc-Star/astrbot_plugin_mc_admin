@@ -5,10 +5,11 @@
 ## 插件信息
 - 插件名称：`astrbot_plugin_mc_admin`
 - 作者：`Xc_Star`
-- 当前版本：`2.5.1`
+- 当前版本：`2.6.0`
 - 仓库地址：[https://github.com/Xc-Star/astrbot_plugin_mc_admin](https://github.com/Xc-Star/astrbot_plugin_mc_admin)
 
 ## 依赖与启动提醒
+- 支持 OneBot（`aiocqhttp`，如 NapCat）平台，需要 AstrBot `4.28.0` 或更高版本。服务器列表使用的 `template_list` 从 `4.10.4` 起支持，RCON 密码输入遮罩从 `4.28.0` 起支持；遮罩不会加密配置文件中的密码。
 - 本插件会用 **Playwright Chromium** 生成图片（如 `/list`、`/task <工程名>`、`/zz`）。
 - 插件初始化时会自动检查并安装 Chromium；首次安装可能较慢，取决于网络。
 - 如果依赖安装完成后 AstrBot 插件页未立即显示插件，重启 AstrBot 一般可恢复。
@@ -17,8 +18,8 @@
 
 ## 注意事项
 - 导出材料列表功能必须 NapCat 和 Astrbot 在相同环境下，如 Astrbot 在本机 NapCat 在容器, NapCat 会读取不到本机 Astrbot 生成的xlsx文件
-- `servers` 配置错误会导致相关命令无法连通 RCON。
-- 当你的所有 MCDR 服务器都连接了CCA时，`servers` 配置可以不用管，如果有子服不属于 MCDR 服务器可以在 `servers` 额外添加。
+- `servers_config` 配置错误会导致相关命令无法连通 RCON。
+- 当你的所有 MCDR 服务器都连接了 CCA 时，无需配置 `servers_config`；其他子服可在服务器列表中添加。
 - 详细的配置介绍：`BVxiaciyiding`
 
 ## 功能概览
@@ -61,7 +62,7 @@
 |---|---|---|--------------------------------|
 | `enabled_groups` | list | `[]` | 允许触发插件的群列表                     |
 | `bot_prefix` | string | `bot_` | 假人前缀（白名单比对关闭时用于区分真玩家/假人）       |
-| `servers` | list | `[]` | 服务器配置，格式：`名字:地址:端口:RCON密码`     |
+| `servers_config` | template_list | `[]` | 通过「服务器列表」添加服务器，填写名称、RCON 地址、端口和密码 |
 | `cca_client_url` | string | `""` | CCA Client HTTP监听地址配置，格式：`http://IP:端口,token`     |
 | `enable_whitelist_compare` | bool | `false` | `/list` 是否使用白名单辅助识别真人玩家        |
 | `enable_background_image` | bool | `true` | 是否启用列表背景图                      |
@@ -76,3 +77,5 @@
 | `red_bit_count` | string | `""` | 红色阵列 TNT 位权配置（逗号分隔）            |
 | `blue_bit_count` | string | `""` | 蓝色阵列 TNT 位权配置（逗号分隔）            |
 | `direction_bit` | string | `""` | 方位编码映射（ESWN，逗号分隔）              |
+
+在插件配置的「服务器列表」中点击添加条目，选择「Minecraft 服务器」，逐项填写后保存配置。原有的 JSON 服务器列表会在插件加载时自动转换；如果原 JSON 格式无效，插件会保留原配置并在日志中报错，请修正后重新加载插件。

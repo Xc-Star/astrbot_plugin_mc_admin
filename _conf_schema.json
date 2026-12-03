@@ -13,9 +13,39 @@
     },
     "servers_config": {
         "description": "服务器列表",
-        "type": "text",
-        "hint": "配置服务器列表，名字用于区分服务器：rcon用于执行MC命令。mcdr用于执行mcdr命令(非必填)，mcdr需要安装console_command_api插件(如果bot插件版本为v1，mcdr插件也需要是v1，强烈建议升级v2)。可前往 https://pearl.zxqblog.cn/servers_config_gender.html 进行可视化配置",
-        "default": "[\n    {\n        \"name\": \"生存服\",\n        \"rcon_ip\": \"127.0.0.1\",\n        \"rcon_port\": 25575,\n        \"rcon_password\": \"password\"\n    },\n    {\n        \"name\": \"创造服\",\n        \"rcon_ip\": \"127.0.0.1\",\n        \"rcon_port\": 25576,\n        \"rcon_password\": \"password\"\n    }\n]"
+        "type": "template_list",
+        "hint": "添加需要通过 RCON 管理的服务器。已连接 CCA 的服务器会自动发现，无需重复添加。",
+        "default": [],
+        "templates": {
+            "server": {
+                "name": "Minecraft 服务器",
+                "display_item": "name",
+                "items": {
+                    "name": {
+                        "description": "服务器名称",
+                        "hint": "用于区分服务器，名称应保持唯一。",
+                        "type": "string",
+                        "default": ""
+                    },
+                    "rcon_ip": {
+                        "description": "RCON 地址",
+                        "type": "string",
+                        "default": "127.0.0.1"
+                    },
+                    "rcon_port": {
+                        "description": "RCON 端口",
+                        "type": "int",
+                        "default": 25575
+                    },
+                    "rcon_password": {
+                        "description": "RCON 密码",
+                        "type": "string",
+                        "secret": true,
+                        "default": ""
+                    }
+                }
+            }
+        }
     },
     "cca_client_url": {
         "description": "CCA Client 地址",

@@ -20,7 +20,45 @@ class ConfigUtils:
         self.enable_groups = astrbot_config.get("enabled_groups")
         self.bot_prefix = astrbot_config.get("bot_prefix")
         self.cca_client_url = str(astrbot_config.get("cca_client_url"))
-        self.server_list = self._parse_server_list(astrbot_config.get("servers_config"))
+        servers_config = astrbot_config.get("servers_config")
+        legacy_config = servers_config
+        if isinstance(legacy_config, str):
+            try:
+                legacy_config = (
+                    json.loads(legacy_config) if legacy_config.strip() else []
+                )
+            except json.JSONDecodeError:
+                logger.error("Cannot migrate server configuration: invalid JSON.")
+                legacy_config = None
+
+        if isinstance(legacy_config, list) and all(
+            isinstance(server, dict) for server in legacy_config
+        ):
+            migrated = isinstance(servers_config, str)
+            new_servers = []
+            for server in legacy_config:
+                entry = dict(server)
+                if "__template_key" not in entry:
+                    entry["__template_key"] = "server"
+                    migrated = True
+                port = entry.get("rcon_port")
+                if isinstance(port, str) and port.strip().isdecimal():
+                    entry["rcon_port"] = int(port.strip())
+                    migrated = True
+                new_servers.append(entry)
+            if migrated:
+                astrbot_config["servers_config"] = new_servers
+                astrbot_config.save_config()
+                servers_config = new_servers
+                logger.info(
+                    "Migrated server configuration to the template list format."
+                )
+        elif legacy_config is not None:
+            logger.error(
+                "Cannot migrate server configuration: expected a list of objects."
+            )
+
+        self.server_list = self._parse_server_list(servers_config)
 
         self.enable_whitelist_compare = astrbot_config.get("enable_whitelist_compare")
         self.enable_background_image = astrbot_config.get("enable_background_image")
@@ -33,7 +71,9 @@ class ConfigUtils:
         ):
             self.background_image_path = "内置"
         else:
-            self.background_image_path = str(astrbot_config.get("background_image_path"))
+            self.background_image_path = str(
+                astrbot_config.get("background_image_path")
+            )
 
     def get_server_list(self) -> list[dict]:
         """获取服务器列表"""
@@ -99,7 +139,7 @@ class ConfigUtils:
                 data = json.loads(text)
                 return data if isinstance(data, list) else []
             except json.JSONDecodeError as e:
-                logger.error("服务器配置载入失败！", e)
+                logger.error("Failed to load server configuration: %s", e)
                 return []
 
         return []
